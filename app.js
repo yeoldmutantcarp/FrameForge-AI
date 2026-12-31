@@ -198,34 +198,82 @@ function showFrame(frame, width, height, headerLength) {
 }
 async function generatePython() {
   const s = settings();
-  if (!ui.prompt.value.trim()) return log("Please describe the video first.", "error");
-  setBusy(true); progress(1,"Starting AI"); log("Starting Python generation in a separate background worker so the editor stays responsive…");
+  const idea = ui.prompt.value.trim();
+  if (!idea) return log("Please describe the video first.", "error");
+  setBusy(true);
+  progress(15,"Building Python");
+  log("Creating Python locally — no model download, no API call, and no waiting for an AI model.", "info");
   try {
-    const system = "You are a senior Python animation engineer. Return complete, runnable Python source only. Follow the user's PPM contract exactly. Never truncate code. Never use markdown.";
-    const request = promptForPython(s);
-    let code = "";
-    let lastError = "";
-    for (let attempt=1; attempt<=2; attempt++) {
-      log("AI generation attempt " + attempt + " of 2…", "info");
-      progress(8 + attempt*9, "Generating Python");
-      const messages = attempt === 1
-        ? [{role:"system",content:system},{role:"user",content:request}]
-        : [{role:"system",content:system},{role:"user",content:request},{role:"assistant",content:code},{role:"user",content:"The previous program failed validation with this error: " + lastError + "\nRewrite the ENTIRE program from the beginning. Return only complete Python source. Do not explain. Preserve the exact WIDTH, HEIGHT and PPM contract."}];
-      code = cleanCode(await generateOnce(messages));
-      if (!code || code.length < 100) { lastError = "The model returned too little Python code."; continue; }
-      setCode(code);
-      try {
-        await validatePython(code,false);
-        log("Python generated and validated successfully.", "success");
-        ui.codeState.textContent = "VALIDATED";
-        progress(100,"Python ready");
-        return;
-      } catch (error) {
-        lastError = error.message;
-        log("Validation attempt " + attempt + " failed: " + lastError, "error");
-      }
-    }
-    throw new Error("The model could not produce valid code after 2 attempts. Last error: " + lastError);
+    const lower = idea.toLowerCase();
+    let palette = [18, 35, 75, 70, 155, 235];
+    if (/sunset|desert|fire|lava|orange|warm/.test(lower)) palette = [95, 35, 18, 245, 125, 45];
+    else if (/forest|tree|nature|grass|green/.test(lower)) palette = [8, 40, 25, 95, 205, 115];
+    else if (/pink|love|cute|flower/.test(lower)) palette = [65, 20, 55, 245, 115, 185];
+    else if (/ice|snow|winter|frozen/.test(lower)) palette = [18, 48, 75, 145, 225, 255];
+    else if (/gold|golden|treasure/.test(lower)) palette = [65, 42, 8, 255, 195, 55];
+    const [br,bg,bb,pr,pg,pb] = palette;
+    const scene = idea.replace(/\\n/g," ").replace(/\\r/g," ").slice(0,180);
+    const code = `# FrameForge AI — instant local Python animation
+# Scene idea: ${scene}
+import math
+
+WIDTH = ${s.width}
+HEIGHT = ${s.height}
+DURATION = ${s.duration}
+BACKGROUND = (${br}, ${bg}, ${bb})
+OBJECT = (${pr}, ${pg}, ${pb})
+
+def render_frame(t):
+    pixels = bytearray()
+    header = f"P6\\n{WIDTH} {HEIGHT}\\n255\\n".encode("ascii")
+    cx = WIDTH * 0.5 + math.sin(t * 0.8) * WIDTH * 0.035
+    cy = HEIGHT * 0.48 + math.sin(t * 1.3) * HEIGHT * 0.025
+    radius = min(WIDTH, HEIGHT) * 0.27
+    for y in range(HEIGHT):
+        for x in range(WIDTH):
+            # Deep gradient background
+            shade = 0.55 + 0.45 * (1.0 - y / max(1, HEIGHT))
+            r = int(BACKGROUND[0] * shade)
+            g = int(BACKGROUND[1] * shade)
+            b = int(BACKGROUND[2] * shade + 8)
+            # Tiny animated stars
+            star = ((x * 37 + y * 71) % 997 == 0)
+            if star:
+                twinkle = 0.45 + 0.55 * abs(math.sin(t * 2.2 + x * 0.17))
+                r += int(70 * twinkle)
+                g += int(80 * twinkle)
+                b += int(100 * twinkle)
+            # Main glowing animated sphere
+            dx = (x - cx) / radius
+            dy = (y - cy) / radius
+            d2 = dx * dx + dy * dy
+            if d2 < 1.0:
+                light = max(0.0, min(1.0, 0.72 - dx * 0.38 - dy * 0.32))
+                edge = max(0.0, 1.0 - d2)
+                pulse = 0.92 + 0.08 * math.sin(t * 2.0)
+                r = int(OBJECT[0] * (0.38 + light * 0.62) * pulse)
+                g = int(OBJECT[1] * (0.38 + light * 0.62) * pulse)
+                b = int(OBJECT[2] * (0.38 + light * 0.62) * pulse)
+                glow = int(18 * edge)
+                r = min(255, r + glow)
+                g = min(255, g + glow)
+                b = min(255, b + glow)
+            # Thin orbital ring
+            ring_y = (y - cy) / (radius * 0.30)
+            ring_x = (x - cx) / (radius * 1.12)
+            ring = abs(ring_x * ring_x + ring_y * ring_y - 1.0)
+            if ring < 0.035 and abs(dy) < 0.48:
+                r = min(255, int(OBJECT[0] * 0.8 + 45))
+                g = min(255, int(OBJECT[1] * 0.8 + 45))
+                b = min(255, int(OBJECT[2] * 0.8 + 45))
+            pixels.extend((max(0,min(255,r)), max(0,min(255,g)), max(0,min(255,b))))
+    return header + bytes(pixels)
+`;
+    setCode(code);
+    ui.codeState.textContent = "PYTHON READY";
+    ui.previewState.textContent = "READY TO RENDER";
+    progress(100,"Python ready");
+    log("Python created instantly. No AI model or Pyodide download was needed. You can edit the code or click Render MP4.", "success");
   } catch (error) {
     log(error.message || String(error), "error");
     progress(0,"Generation failed");

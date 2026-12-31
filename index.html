@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090b14">
+  <meta name="description" content="FrameForge AI — generate Python animations with a Hugging Face code model and render them to MP4 in your browser.">
+  <title>FrameForge AI — Python Video Studio</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="FrameForge AI home">
+        <img src="./favicon.svg" alt="" width="38" height="38">
+        <span><strong>FRAMEFORGE</strong><small>AI PYTHON VIDEO STUDIO</small></span>
+      </a>
+      <div class="top-status"><span class="status-dot"></span><span id="system-status">Ready · Runs in your browser</span></div>
+      <a class="github-link" href="https://github.com/yeoldmutantcarp/FrameForge-AI" target="_blank" rel="noreferrer">GitHub ↗</a>
+    </header>
+
+    <main class="workspace">
+      <section class="hero">
+        <div class="eyebrow">PROMPT → PYTHON → VIDEO</div>
+        <h1>Make your ideas <span>move.</span></h1>
+        <p>Describe an animation. A Hugging Face coding model writes Python, then FrameForge renders it into an MP4 — right in your browser.</p>
+      </section>
+
+      <section class="prompt-panel panel">
+        <div class="section-heading"><div><span class="step">01</span><h2>Describe your video</h2></div><span class="tiny-tag">AI GENERATION</span></div>
+        <textarea id="prompt" rows="3" placeholder="A tiny red sports car drives through a futuristic neon city at night. The camera follows it while colourful lights reflect on the road...">A glowing blue planet slowly rotates in deep space while tiny stars twinkle around it.</textarea>
+        <div class="prompt-footer">
+          <div class="settings">
+            <label>FORMAT<select id="aspect"><option value="16:9">Landscape · 16:9</option><option value="9:16">Shorts · 9:16</option><option value="1:1">Square · 1:1</option></select></label>
+            <label>QUALITY<select id="quality"><option value="small">Fast · 240px</option><option value="medium" selected>Balanced · 320px</option><option value="large">High · 480px</option></select></label>
+            <label>LENGTH<select id="duration"><option value="3">3 seconds</option><option value="4" selected>4 seconds</option><option value="5">5 seconds</option><option value="6">6 seconds</option></select></label>
+            <label>FPS<select id="fps"><option value="10">10</option><option value="12" selected>12</option><option value="15">15</option><option value="24">24</option></select></label>
+          </div>
+          <button id="generate" class="primary-button"><span>✦</span> Generate Python</button>
+        </div>
+        <div class="model-note"><span class="hf-mark">🤗</span><span>Powered by <b>Qwen2.5-Coder-0.5B-Instruct</b> from Hugging Face · no API key · model downloads once and is cached in this browser.</span></div>
+      </section>
+
+      <section class="studio-grid">
+        <section class="panel code-panel">
+          <div class="section-heading"><div><span class="step">02</span><h2>Python animation</h2></div><div class="heading-actions"><span id="code-state" class="tiny-tag">NO CODE YET</span><button id="copy-code" class="subtle-button" disabled>Copy code</button></div></div>
+          <textarea id="code" spellcheck="false" aria-label="Generated Python code" placeholder="# Your Python animation code will appear here..."></textarea>
+          <div class="code-actions"><button id="demo" class="secondary-button">Load working example</button><button id="validate" class="secondary-button" disabled>Check Python</button></div>
+        </section>
+
+        <section class="panel preview-panel">
+          <div class="section-heading"><div><span class="step">03</span><h2>Video preview</h2></div><span id="preview-state" class="tiny-tag">WAITING</span></div>
+          <div class="preview-stage">
+            <canvas id="preview" width="320" height="180"></canvas>
+            <div id="preview-placeholder"><div class="play-symbol">▶</div><span>Your animation preview appears here</span></div>
+          </div>
+          <div class="render-actions"><button id="render" class="primary-button" disabled>Render MP4</button><button id="stop" class="subtle-button" disabled>Stop</button></div>
+          <a id="download" class="download-button hidden" download="frameforge-video.mp4">↓ Download MP4</a>
+        </section>
+      </section>
+
+      <section class="panel progress-panel">
+        <div class="progress-top"><div><span class="step">04</span><h2>Render console</h2></div><span id="progress-label">Idle</span></div>
+        <div class="progress-track"><div id="progress-bar"></div></div>
+        <div id="console" role="log" aria-live="polite"><p class="console-muted">FrameForge is ready. Generate Python or load the working example to begin.</p></div>
+      </section>
+    </main>
+    <footer><span>FRAMEFORGE AI</span><span>Free · Open source · Browser-based</span><a href="https://huggingface.co/onnx-community/Qwen2.5-Coder-0.5B-Instruct" target="_blank" rel="noreferrer">Hugging Face model ↗</a></footer>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

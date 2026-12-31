@@ -101,18 +101,30 @@ async function loadGenerator() {
   env.allowLocalModels = false;
   env.useBrowserCache = true;
   try { env.backends.onnx.wasm.numThreads = 1; } catch {}
-  const useWebGPU = !!navigator.gpu;
-  if (useWebGPU) {
+  // A navigator.gpu object can exist even when Chrome cannot obtain a usable GPU adapter.
+  // Check the adapter itself before asking Transformers.js to initialise WebGPU.
+  let webgpuAvailable = false;
+  if (navigator.gpu && typeof navigator.gpu.requestAdapter === "function") {
     try {
-      log("WebGPU detected. Loading the Qwen coder model…");
-      generator = await pipeline("text-generation", MODEL_ID, {dtype:"q4", device:"webgpu"});
+      const adapter = await navigator.gpu.requestAdapter();
+      webgpuAvailable = !!adapter;
     } catch (error) {
-      log("WebGPU model load failed; switching to browser WASM: " + error.message, "info");
-      generator = null;
+      log("WebGPU adapter check failed; using CPU/WASM instead: " + error.message, "info");
     }
   }
+  if (webgpuAvailable) {
+    try {
+      log("A WebGPU adapter is available. Loading the Qwen coder model…");
+      generator = await pipeline("text-generation", MODEL_ID, {dtype:"q4", device:"webgpu"});
+    } catch (error) {
+      log("WebGPU initialisation failed; switching to CPU/WASM: " + error.message, "info");
+      generator = null;
+    }
+  } else {
+    log("No usable WebGPU adapter was found. Using CPU/WASM mode.", "info");
+  }
   if (!generator) {
-    log("Downloading the quantized model from Hugging Face. First load can take a while…", "info");
+    log("Loading the quantized Hugging Face model in CPU/WASM mode. First load can take a while…", "info");
     generator = await pipeline("text-generation", MODEL_ID, {dtype:"q4", device:"wasm"});
   }
   log("Hugging Face code model is ready. It will be cached by this browser.", "success");

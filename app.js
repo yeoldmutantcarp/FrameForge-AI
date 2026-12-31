@@ -52,11 +52,12 @@ function settings() {
 function cleanCode(text) {
   let code = String(text || "").trim();
   code = code.replace(/^\s*```(?:python|py)?\s*/i, "").replace(/\s*```\s*$/i, "");
-  const start = code.indexOf("import ");
-  const defStart = code.indexOf("def ");
-  const classStart = code.indexOf("class ");
-  const starts = [start, defStart, classStart].filter(n => n >= 0);
-  if (starts.length) code = code.slice(Math.min(...starts));
+  // Preserve WIDTH and HEIGHT declarations required by the renderer.
+  const lines = code.split(/\r?\n/);
+  const firstCodeLine = lines.findIndex(line =>
+    /^\s*(?:from\s+\w+\s+import\b|import\s+\w+|WIDTH\s*=|HEIGHT\s*=|def\s+|class\s+)/.test(line)
+  );
+  if (firstCodeLine >= 0) code = lines.slice(firstCodeLine).join("\n");
   return code.trim();
 }
 function updateCodeState() {
@@ -214,7 +215,7 @@ async function generatePython() {
     progress(8,"Loading local coding model");
     const raw = await generateOnce(messages);
     const code = cleanCode(raw);
-    if (!code || !/def\\s+render_frame\\s*\\(/.test(code)) {
+    if (!code || !/\\bdef\\s+render_frame\\s*\\(/.test(code)) {
       throw new Error("The model did not return a complete render_frame(t) program. Try a more specific, shorter prompt and generate again.");
     }
     setCode(code);
@@ -417,4 +418,4 @@ ui.quality.addEventListener("change",()=>{if(ui.code.value.trim())log("Render se
 ui.aspect.addEventListener("change",()=>{if(ui.code.value.trim())log("Render settings changed. Generate or load code again so dimensions match.","info");});
 restoreCanvas();
 updateCodeState();
-log("FrameForge ready. Generate Python locally or load the working example.", "success");
+log("FrameForge ready. Generate prompt-specific Python with the local Qwen model, or load the working example.", "success");

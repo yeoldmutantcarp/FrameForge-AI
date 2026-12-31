@@ -396,10 +396,12 @@ async function renderVideo() {
       const frame = i === 0 ? validated.frame : await getPythonFrame(validated.py,t);
       if (frame.length !== validated.headerLength + s.width*s.height*3) throw new Error("Frame " + i + " has an incorrect byte count.");
       const filename = "/frame_" + String(i).padStart(5,"0") + ".ppm";
+      if (i === 0) showFrame(frame,s.width,s.height,validated.headerLength);
+      // FFmpeg transfers the frame buffer to its worker, detaching it.
+      // Render the preview first so it never reads a detached ArrayBuffer.
       await encoder.writeFile(filename,frame);
       progress(15 + Math.round((i+1)/total*65),"Rendering frame " + (i+1) + " / " + total);
       await new Promise(resolve => setTimeout(resolve,0));
-      if (i === 0) showFrame(frame,s.width,s.height,validated.headerLength);
     }
     if (stopRequested) throw new Error("Render stopped.");
     log("Encoding compressed H.264 MP4 (balanced speed and file size)…", "info");

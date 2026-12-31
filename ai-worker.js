@@ -37,7 +37,7 @@ self.onmessage = async (event) => {
   try {
     const model = await loadModel(id);
     send(id,"progress",{message:"Generating Python in the background…",progress:55,label:"Writing Python"});
-    const output = await model(messages,{max_new_tokens:480,do_sample:false,repetition_penalty:1.04});
+    const output = await model(messages,{max_new_tokens:800,do_sample:false,repetition_penalty:1.04});
     const result = output?.[0]?.generated_text;
     let text = "";
     if (Array.isArray(result)) {

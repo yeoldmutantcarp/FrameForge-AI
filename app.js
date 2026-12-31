@@ -40,7 +40,7 @@ function setBusy(value) {
 }
 function settings() {
   const aspect = ui.aspect.value;
-  const base = Number(ui.quality.value === "small" ? 240 : ui.quality.value === "large" ? 480 : 320);
+  const base = Number(ui.quality.value === "small" ? 160 : ui.quality.value === "large" ? 320 : 240);
   let width, height;
   if (aspect === "9:16") { width = Math.round(base * 9 / 16); height = base; }
   else if (aspect === "1:1") { width = base; height = base; }
@@ -88,6 +88,7 @@ function promptForPython(s) {
     "10. End with return header + bytes(pixels). Ensure render_frame works for any t between 0 and " + s.duration + ".",
     "11. Add visual detail and smooth motion using mathematical shapes, gradients, circles, stars, lighting, and simple composition. Avoid expensive libraries.",
     "12. Include a small amount of background variation so frames are not identical. Avoid huge nested helper functions.",
+    "13. PERFORMANCE IS IMPORTANT: use simple math, avoid per-pixel square roots, trigonometry, and nested loops where possible; precompute values that do not change with t; keep the program efficient at up to 30 seconds.",
     "Before responding, mentally verify indentation, parentheses, integer range arguments, RGB channel count, and the final return statement.",
     "Use the exact requested dimensions. The code will be executed by Pyodide in a browser."
   ].join("\n");
@@ -350,16 +351,16 @@ async function renderVideo() {
       const filename = "/frame_" + String(i).padStart(5,"0") + ".ppm";
       await encoder.writeFile(filename,frame);
       progress(15 + Math.round((i+1)/total*65),"Rendering frame " + (i+1) + " / " + total);
-      if (i % 6 === 0) await new Promise(resolve => setTimeout(resolve,0));
+      await new Promise(resolve => setTimeout(resolve,0));
       if (i === 0) showFrame(frame,s.width,s.height,validated.headerLength);
     }
     if (stopRequested) throw new Error("Render stopped.");
-    log("Encoding H.264 MP4…", "info");
+    log("Encoding compressed H.264 MP4 (balanced speed and file size)…", "info");
     progress(84,"Encoding MP4");
     const exitCode = await encoder.exec([
       "-framerate",String(s.fps),"-i","/frame_%05d.ppm",
-      "-frames:v",String(total),"-c:v","libx264","-preset","ultrafast",
-      "-crf","21","-pix_fmt","yuv420p","-movflags","+faststart","/frameforge.mp4"
+      "-frames:v",String(total),"-c:v","libx264","-preset","veryfast",
+      "-crf","25","-threads","2","-pix_fmt","yuv420p","-movflags","+faststart","/frameforge.mp4"
     ]);
     if (exitCode !== 0) throw new Error("FFmpeg exited with code " + exitCode);
     const data = await encoder.readFile("/frameforge.mp4");

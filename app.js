@@ -215,7 +215,7 @@ async function generatePython() {
     progress(8,"Loading local coding model");
     const raw = await generateOnce(messages);
     const code = cleanCode(raw);
-    if (!code || !/\\bdef\\s+render_frame\\s*\\(/.test(code)) {
+    if (!code || !/\bdef\s+render_frame\s*\(/.test(code)) {
       throw new Error("The model did not return a complete render_frame(t) program. Try a more specific, shorter prompt and generate again.");
     }
     setCode(code);

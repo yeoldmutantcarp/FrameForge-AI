@@ -278,20 +278,55 @@ def render_frame(t):
     return header + bytes(pixels)
 `;
 }
+async function loadFFmpegLibrary() {
+  if (window.FFmpegWASM) return;
+  const base = "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd";
+  log("Preparing FFmpeg browser worker…", "info");
+  const [mainResponse, workerResponse] = await Promise.all([
+    fetch(base + "/ffmpeg.js"),
+    fetch(base + "/814.ffmpeg.js")
+  ]);
+  if (!mainResponse.ok || !workerResponse.ok) throw new Error("Could not download the FFmpeg browser library.");
+  const mainTextOriginal = await mainResponse.text();
+  const workerText = await workerResponse.text();
+  const workerBlobURL = URL.createObjectURL(new Blob([workerText], {type:"text/javascript"}));
+  let mainText = mainTextOriginal.replace(
+    "new URL(e.p+e.u(814),e.b)",
+    'new URL("' + workerBlobURL + '",e.b)'
+  );
+  if (mainText === mainTextOriginal) {
+    mainText = mainTextOriginal.replace(
+      /new URL\(e\.p\+e\.u\(814\),e\.b\)/g,
+      'new URL("' + workerBlobURL + '",e.b)'
+    );
+  }
+  if (mainText === mainTextOriginal) throw new Error("Could not patch the FFmpeg worker URL for GitHub Pages.");
+  const mainBlobURL = URL.createObjectURL(new Blob([mainText], {type:"text/javascript"}));
+  await new Promise((resolve,reject) => {
+    const script = document.createElement("script");
+    script.src = mainBlobURL;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("Could not initialise FFmpeg."));
+    document.head.appendChild(script);
+  });
+  if (!window.FFmpegWASM?.FFmpeg) throw new Error("FFmpeg library loaded without its FFmpeg class.");
+}
+async function blobURLFrom(url, type) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("Could not download encoder asset: " + url);
+  const blob = await response.blob();
+  return URL.createObjectURL(new Blob([blob], {type}));
+}
 async function loadFFmpeg() {
   if (ffmpeg) return ffmpeg;
-  log("Loading FFmpeg WebAssembly encoder…", "info");
-  progress(3,"Loading MP4 encoder");
-  const moduleUrl = "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js";
-  const utilUrl = "https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js";
-  const coreBase = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm";
-  const [{FFmpeg}, util] = await Promise.all([import(moduleUrl), import(utilUrl)]);
-  const toBlobURL = util.toBlobURL;
-  ffmpeg = new FFmpeg();
-  const coreURL = await toBlobURL(coreBase + "/ffmpeg-core.js","text/javascript");
-  const wasmURL = await toBlobURL(coreBase + "/ffmpeg-core.wasm","application/wasm");
-  const workerURL = await toBlobURL("https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/worker.js","text/javascript");
-  await ffmpeg.load({coreURL,wasmURL,workerURL});
+  await loadFFmpegLibrary();
+  log("Loading FFmpeg WebAssembly core…", "info");
+  progress(4,"Loading MP4 encoder");
+  const coreBase = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd";
+  const coreURL = await blobURLFrom(coreBase + "/ffmpeg-core.js","text/javascript");
+  const wasmURL = await blobURLFrom(coreBase + "/ffmpeg-core.wasm","application/wasm");
+  ffmpeg = new window.FFmpegWASM.FFmpeg();
+  await ffmpeg.load({coreURL,wasmURL});
   log("MP4 encoder ready.", "success");
   return ffmpeg;
 }

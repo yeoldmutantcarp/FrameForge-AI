@@ -1,50 +1,49 @@
 # FrameForge AI
 
-FrameForge AI is a browser-based Python animation studio. Describe a scene, generate Python with a small code model hosted on Hugging Face, validate the Python in Pyodide, and render an H.264 MP4 with FFmpeg WebAssembly.
+FrameForge AI is a free, browser-based Python animation studio. Describe an idea, create a lightweight Python animation starter, validate it with Pyodide, and render it to an MP4 using FFmpeg WebAssembly.
 
 ## Live site
 
-After enabling GitHub Pages, the site will be available at:
-
-`https://yeoldmutantcarp.github.io/FrameForge-AI/`
+https://yeoldmutantcarp.github.io/FrameForge-AI/
 
 ## Features
 
-- Prompt-to-Python generation using **onnx-community/Qwen2.5-Coder-0.5B-Instruct** through Transformers.js.
-- No Hugging Face token or API key is required: the quantized model runs in the browser and is cached by the browser after its first download.
-- Optional WebGPU acceleration, with a WebAssembly fallback.
+- Instant, local Python starter generation — no model download, API key, account, or paid service.
+- Editable Python source code.
 - Python execution and validation using Pyodide.
-- Frame-by-frame PPM rendering and MP4 encoding using FFmpeg WebAssembly.
-- Editable generated Python, a working example, console output, and MP4 download.
-- Static GitHub Pages hosting; no paid backend or server is required.
+- Frame-by-frame PPM rendering and H.264 MP4 encoding using FFmpeg WebAssembly.
+- Landscape, vertical Shorts, and square formats.
+- Video lengths from 5 to 30 seconds.
+- Configurable frame rate and render quality.
+- MP4 preview and download.
+- Static GitHub Pages hosting; prompts and generated code are processed in the browser.
 
-## First use
+## Important generation note
 
-1. Open the GitHub Pages site in a modern desktop browser.
-2. Enter a video prompt and choose the aspect ratio, resolution, duration, and frame rate.
-3. Select **Generate Python**. The first generation downloads the model files from Hugging Face; this can take a while and requires a reasonably fast connection.
-4. Review or edit the generated Python.
-5. Select **Check Python**, then **Render MP4**.
-6. Download the resulting MP4.
+The current **Generate Python** feature creates a procedural starter animation locally. It uses simple prompt keywords to choose a colour palette; it is not a hosted generative-AI model and does not yet create a fully custom scene from every prompt. You can edit the generated Python to build a more specific animation.
 
-You can select **Load working example** to test Python rendering and MP4 export without waiting for the AI model.
+## How to use
 
-## Important notes
+1. Open the live site in a modern desktop browser.
+2. Enter a video idea and choose its format, quality, length, and frame rate.
+3. Select **Generate Python** or **Load working example**.
+4. Select **Check Python** to validate the animation.
+5. Select **Render MP4** and wait for the browser-based render and encoding steps to finish.
+6. Preview and download the MP4.
 
-- The model is small enough for browser use, but it is not a frontier-sized coding model. Complex prompts may need simpler wording or manual code edits.
-- The model files are large and are downloaded from Hugging Face on first use. They are cached by the browser where supported.
-- WebGPU availability and performance depend on the browser and graphics hardware. The app falls back to WASM when WebGPU loading fails.
-- Rendering runs on the user's device. Higher resolution, longer duration, and higher FPS require more memory and processing time.
-- The app is static and does not upload prompts or generated Python to a FrameForge server.
-- Third-party runtime libraries and model weights are served by their respective CDNs and Hugging Face repositories.
+## Runtime and performance
+
+- The first Python check or render loads Pyodide from its CDN.
+- The first MP4 render loads FFmpeg WebAssembly from jsDelivr.
+- Rendering is performed on the user's device. Higher resolution, longer duration, and higher frame rate require more processing time and memory.
+- FFmpeg transfers each input frame to its worker. FrameForge gives FFmpeg an independent copy so that the original preview/Python frame buffer is not detached.
+- Closing or refreshing the tab interrupts the current render.
 
 ## Technology
 
-- [Hugging Face Transformers.js](https://huggingface.co/docs/transformers.js)
-- [Qwen2.5-Coder-0.5B-Instruct (ONNX)](https://huggingface.co/onnx-community/Qwen2.5-Coder-0.5B-Instruct)
 - [Pyodide](https://pyodide.org/)
 - [FFmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm)
 
 ## License
 
-The FrameForge AI application code is provided under the MIT License. The Hugging Face model and third-party dependencies retain their own licenses and terms.
+The FrameForge AI application code is provided under the MIT License. Third-party runtime libraries retain their own licences and terms.

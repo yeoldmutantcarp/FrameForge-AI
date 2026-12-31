@@ -1,6 +1,7 @@
 import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2";
 
-const MODEL_ID = "onnx-community/Qwen2.5-Coder-0.5B-Instruct";
+const FAST_MODEL_ID = "onnx-community/Qwen2.5-Coder-0.5B-Instruct";
+const GPU_MODEL_ID = "Maincode/Maincoder-1B-ONNX";
 const $ = (id) => document.getElementById(id);
 const ui = {
   prompt:$("prompt"), aspect:$("aspect"), quality:$("quality"), duration:$("duration"), fps:$("fps"),
@@ -100,7 +101,7 @@ async function loadGenerator() {
   env.allowRemoteModels = true;
   env.allowLocalModels = false;
   env.useBrowserCache = true;
-  try { env.backends.onnx.wasm.numThreads = 1; } catch {}
+  try { env.backends.onnx.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1; } catch {}
   // A navigator.gpu object can exist even when Chrome cannot obtain a usable GPU adapter.
   // Check the adapter itself before asking Transformers.js to initialise WebGPU.
   let webgpuAvailable = false;
@@ -114,8 +115,8 @@ async function loadGenerator() {
   }
   if (webgpuAvailable) {
     try {
-      log("A WebGPU adapter is available. Loading the Qwen coder model…");
-      generator = await pipeline("text-generation", MODEL_ID, {dtype:"q4", device:"webgpu"});
+      log("A WebGPU adapter is available. Loading the stronger Maincoder-1B model…");
+      generator = await pipeline("text-generation", GPU_MODEL_ID, {dtype:"q4", device:"webgpu"});
     } catch (error) {
       log("WebGPU initialisation failed; switching to CPU/WASM: " + error.message, "info");
       generator = null;
@@ -124,15 +125,15 @@ async function loadGenerator() {
     log("No usable WebGPU adapter was found. Using CPU/WASM mode.", "info");
   }
   if (!generator) {
-    log("Loading the quantized Hugging Face model in CPU/WASM mode. First load can take a while…", "info");
-    generator = await pipeline("text-generation", MODEL_ID, {dtype:"q4", device:"wasm"});
+    log("Using the smaller Qwen coder model in CPU/WASM mode to avoid making generation even slower.", "info");
+    generator = await pipeline("text-generation", FAST_MODEL_ID, {dtype:"q4", device:"wasm"});
   }
   log("Hugging Face code model is ready. It will be cached by this browser.", "success");
   return generator;
 }
 async function generateOnce(messages) {
   const model = await loadGenerator();
-  const output = await model(messages, {max_new_tokens:1050, do_sample:false, repetition_penalty:1.04});
+  const output = await model(messages, {max_new_tokens:700, do_sample:false, repetition_penalty:1.04});
   const result = output?.[0]?.generated_text;
   if (Array.isArray(result)) {
     const last = result[result.length - 1];
@@ -218,8 +219,8 @@ async function generatePython() {
     const request = promptForPython(s);
     let code = "";
     let lastError = "";
-    for (let attempt=1; attempt<=3; attempt++) {
-      log("AI generation attempt " + attempt + " of 3…", "info");
+    for (let attempt=1; attempt<=2; attempt++) {
+      log("AI generation attempt " + attempt + " of 2…", "info");
       progress(8 + attempt*9, "Generating Python");
       const messages = attempt === 1
         ? [{role:"system",content:system},{role:"user",content:request}]
@@ -238,7 +239,7 @@ async function generatePython() {
         log("Validation attempt " + attempt + " failed: " + lastError, "error");
       }
     }
-    throw new Error("The model could not produce valid code after 3 attempts. Last error: " + lastError);
+    throw new Error("The model could not produce valid code after 2 attempts. Last error: " + lastError);
   } catch (error) {
     log(error.message || String(error), "error");
     progress(0,"Generation failed");

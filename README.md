@@ -1,6 +1,6 @@
 # FrameForge AI
 
-FrameForge AI is a free, browser-based Python animation studio. Describe an idea, create a lightweight Python animation starter, validate it with Pyodide, and render it to an MP4 using FFmpeg WebAssembly.
+A free browser-based Python animation studio. FrameForge uses a small quantized Qwen coding model locally in a background browser worker to interpret prompts and generate scene-specific Python animation code. Pyodide validates and runs the Python, and FFmpeg WebAssembly exports MP4.
 
 ## Live site
 
@@ -8,42 +8,36 @@ https://yeoldmutantcarp.github.io/FrameForge-AI/
 
 ## Features
 
-- Instant, local Python starter generation — no model download, API key, account, or paid service.
-- Editable Python source code.
-- Python execution and validation using Pyodide.
-- Frame-by-frame PPM rendering and H.264 MP4 encoding using FFmpeg WebAssembly.
-- Landscape, vertical Shorts, and square formats.
-- Video lengths from 5 to 30 seconds.
-- Configurable frame rate and render quality.
-- MP4 preview and download.
-- Static GitHub Pages hosting; prompts and generated code are processed in the browser.
-
-## Important generation note
-
-The current **Generate Python** feature creates a procedural starter animation locally. It uses simple prompt keywords to choose a colour palette; it is not a hosted generative-AI model and does not yet create a fully custom scene from every prompt. You can edit the generated Python to build a more specific animation.
+- Prompt-aware Python generation using Qwen2.5-Coder-0.5B-Instruct through Transformers.js.
+- No API key, account, paid service, or hosted inference endpoint.
+- Model files download from Hugging Face on first use and are cached by the browser where supported.
+- AI generation runs in a background worker so model inference does not block the page UI.
+- Editable Python, Pyodide validation, PPM frame rendering, and H.264 MP4 export.
+- Landscape, vertical, and square formats; 5–30 second durations; configurable FPS and quality.
 
 ## How to use
 
-1. Open the live site in a modern desktop browser.
-2. Enter a video idea and choose its format, quality, length, and frame rate.
-3. Select **Generate Python** or **Load working example**.
-4. Select **Check Python** to validate the animation.
-5. Select **Render MP4** and wait for the browser-based render and encoding steps to finish.
-6. Preview and download the MP4.
+1. Open the site in a modern desktop browser.
+2. Enter a detailed prompt describing the subjects, setting, actions, camera movement, lighting, and style.
+3. Select **Generate Python**. On first use, the browser downloads the quantized model files; generation can take a while on CPU/WASM.
+4. Review the generated Python and select **Check Python**.
+5. Select **Render MP4**, then download the result.
 
-## Runtime and performance
+## Notes
 
-- The first Python check or render loads Pyodide from its CDN.
-- The first MP4 render loads FFmpeg WebAssembly from jsDelivr.
-- Rendering is performed on the user's device. Higher resolution, longer duration, and higher frame rate require more processing time and memory.
-- FFmpeg transfers each input frame to its worker. FrameForge gives FFmpeg an independent copy so that the original preview/Python frame buffer is not detached.
-- Closing or refreshing the tab interrupts the current render.
+- The model is a small coding model, not a full video-generation model. It writes Python code that draws and animates frames; it does not generate photorealistic footage.
+- Complex prompts may need simplification or manual code edits.
+- Python runtime and FFmpeg WebAssembly are loaded when needed.
+- Rendering and model inference use the user's device and may take time. Lower resolution, FPS, and duration reduce workload.
+- The prompt and generated code are processed in the browser; model files are fetched from Hugging Face.
 
 ## Technology
 
+- [Transformers.js](https://huggingface.co/docs/transformers.js)
+- [Qwen2.5-Coder-0.5B-Instruct ONNX](https://huggingface.co/onnx-community/Qwen2.5-Coder-0.5B-Instruct)
 - [Pyodide](https://pyodide.org/)
 - [FFmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm)
 
 ## License
 
-The FrameForge AI application code is provided under the MIT License. Third-party runtime libraries retain their own licences and terms.
+FrameForge application code is MIT-licensed. Third-party libraries and model weights retain their own licences.

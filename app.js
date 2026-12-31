@@ -397,9 +397,17 @@ async function renderVideo() {
       if (frame.length !== validated.headerLength + s.width*s.height*3) throw new Error("Frame " + i + " has an incorrect byte count.");
       const filename = "/frame_" + String(i).padStart(5,"0") + ".ppm";
       if (i === 0) showFrame(frame,s.width,s.height,validated.headerLength);
-      // FFmpeg transfers the frame buffer to its worker, detaching it.
-      // Render the preview first so it never reads a detached ArrayBuffer.
-      await encoder.writeFile(filename,frame);
+      // FFmpeg transfers Uint8Array buffers to its worker. Give it a dedicated
+      // copy so the Python/preview frame remains attached and safe to reuse.
+      const encoderFrame = frame.slice();
+      if (encoderFrame.byteLength !== frame.byteLength || encoderFrame.buffer.byteLength !== encoderFrame.byteLength) {
+        throw new Error("Could not create an independent frame buffer for FFmpeg.");
+      }
+      try {
+        await encoder.writeFile(filename,encoderFrame);
+      } catch (writeError) {
+        throw new Error("FFmpeg could not write frame " + (i+1) + ": " + (writeError?.message || String(writeError)));
+      }
       progress(15 + Math.round((i+1)/total*65),"Rendering frame " + (i+1) + " / " + total);
       await new Promise(resolve => setTimeout(resolve,0));
     }
@@ -413,7 +421,7 @@ async function renderVideo() {
     ]);
     if (exitCode !== 0) throw new Error("FFmpeg exited with code " + exitCode);
     const data = await encoder.readFile("/frameforge.mp4");
-    currentVideoUrl = URL.createObjectURL(new Blob([data.buffer],{type:"video/mp4"}));
+    currentVideoUrl = URL.createObjectURL(new Blob([data],{type:"video/mp4"}));
     const video = document.createElement("video");
     video.src = currentVideoUrl; video.controls = true; video.playsInline = true;
     video.style.maxWidth = "100%"; video.style.maxHeight = "100%";
@@ -461,4 +469,4 @@ ui.quality.addEventListener("change",()=>{if(ui.code.value.trim())log("Render se
 ui.aspect.addEventListener("change",()=>{if(ui.code.value.trim())log("Render settings changed. Generate or load code again so dimensions match.","info");});
 restoreCanvas();
 updateCodeState();
-log("FrameForge AI initialised. Load the working example or generate Python with Hugging Face.", "success");
+log("FrameForge ready. Generate Python locally or load the working example.", "success");

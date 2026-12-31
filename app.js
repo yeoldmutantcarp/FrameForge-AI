@@ -1,8 +1,7 @@
-import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2";
-
-const FAST_MODEL_ID = "onnx-community/Qwen2.5-Coder-0.5B-Instruct";
-const GPU_MODEL_ID = "Maincode/Maincoder-1B-ONNX";
 const $ = (id) => document.getElementById(id);
+let aiWorker = null;
+let aiRequestId = 0;
+const aiPending = new Map();
 const ui = {
   prompt:$("prompt"), aspect:$("aspect"), quality:$("quality"), duration:$("duration"), fps:$("fps"),
   generate:$("generate"), demo:$("demo"), code:$("code"), validate:$("validate"), copy:$("copy-code"),
@@ -94,53 +93,40 @@ function promptForPython(s) {
     "Use the exact requested dimensions. The code will be executed by Pyodide in a browser."
   ].join("\n");
 }
-async function loadGenerator() {
-  if (generator) return generator;
-  log("Loading Hugging Face Transformers.js…", "info");
-  progress(4, "Loading AI library");
-  env.allowRemoteModels = true;
-  env.allowLocalModels = false;
-  env.useBrowserCache = true;
-  try { env.backends.onnx.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1; } catch {}
-  // A navigator.gpu object can exist even when Chrome cannot obtain a usable GPU adapter.
-  // Check the adapter itself before asking Transformers.js to initialise WebGPU.
-  let webgpuAvailable = false;
-  if (navigator.gpu && typeof navigator.gpu.requestAdapter === "function") {
-    try {
-      const adapter = await navigator.gpu.requestAdapter();
-      webgpuAvailable = !!adapter;
-    } catch (error) {
-      log("WebGPU adapter check failed; using CPU/WASM instead: " + error.message, "info");
+function getAIWorker() {
+  if (aiWorker) return aiWorker;
+  aiWorker = new Worker(new URL("./ai-worker.js", import.meta.url), {type:"module"});
+  aiWorker.onmessage = (event) => {
+    const data = event.data || {};
+    const pending = aiPending.get(data.id);
+    if (!pending) return;
+    if (data.type === "progress") {
+      log(data.message, "info");
+      progress(data.progress || 8, data.label || "Loading AI");
+    } else if (data.type === "result") {
+      aiPending.delete(data.id);
+      pending.resolve(data.text || "");
+    } else if (data.type === "error") {
+      aiPending.delete(data.id);
+      pending.reject(new Error(data.message || "AI worker failed."));
     }
-  }
-  if (webgpuAvailable) {
-    try {
-      log("A WebGPU adapter is available. Loading the stronger Maincoder-1B model…");
-      generator = await pipeline("text-generation", GPU_MODEL_ID, {dtype:"q4", device:"webgpu"});
-    } catch (error) {
-      log("WebGPU initialisation failed; switching to CPU/WASM: " + error.message, "info");
-      generator = null;
-    }
-  } else {
-    log("No usable WebGPU adapter was found. Using CPU/WASM mode.", "info");
-  }
-  if (!generator) {
-    log("Using the smaller Qwen coder model in CPU/WASM mode to avoid making generation even slower.", "info");
-    generator = await pipeline("text-generation", FAST_MODEL_ID, {dtype:"q4", device:"wasm"});
-  }
-  log("Hugging Face code model is ready. It will be cached by this browser.", "success");
-  return generator;
+  };
+  aiWorker.onerror = (event) => {
+    const message = event.message || "The AI worker stopped unexpectedly.";
+    for (const pending of aiPending.values()) pending.reject(new Error(message));
+    aiPending.clear();
+    aiWorker.terminate();
+    aiWorker = null;
+  };
+  return aiWorker;
 }
 async function generateOnce(messages) {
-  const model = await loadGenerator();
-  const output = await model(messages, {max_new_tokens:700, do_sample:false, repetition_penalty:1.04});
-  const result = output?.[0]?.generated_text;
-  if (Array.isArray(result)) {
-    const last = result[result.length - 1];
-    return last?.content || last?.text || "";
-  }
-  if (typeof result === "string") return result;
-  return output?.[0]?.generated_text?.content || "";
+  const worker = getAIWorker();
+  const id = ++aiRequestId;
+  return await new Promise((resolve,reject) => {
+    aiPending.set(id,{resolve,reject});
+    worker.postMessage({type:"generate",id,messages});
+  });
 }
 async function loadPyodideRuntime() {
   if (pyodide) return pyodide;
@@ -213,7 +199,7 @@ function showFrame(frame, width, height, headerLength) {
 async function generatePython() {
   const s = settings();
   if (!ui.prompt.value.trim()) return log("Please describe the video first.", "error");
-  setBusy(true); progress(1,"Starting AI"); log("Starting Python generation…");
+  setBusy(true); progress(1,"Starting AI"); log("Starting Python generation in a separate background worker so the editor stays responsive…");
   try {
     const system = "You are a senior Python animation engineer. Return complete, runnable Python source only. Follow the user's PPM contract exactly. Never truncate code. Never use markdown.";
     const request = promptForPython(s);

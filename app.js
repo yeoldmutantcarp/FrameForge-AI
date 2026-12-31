@@ -245,7 +245,7 @@ DURATION = ${s.duration}
 
 def render_frame(t):
     pixels = bytearray()
-    header = f"P6\\n{WIDTH} {HEIGHT}\\n255\\n".encode("ascii")
+    header = f"P6\n{WIDTH} {HEIGHT}\n255\n".encode("ascii")
     cx = WIDTH * 0.5
     cy = HEIGHT * 0.48
     radius = min(WIDTH, HEIGHT) * 0.27
